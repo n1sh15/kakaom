@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>카카오맵 장소 검색 서비스</title>
+    <title>야구장 & 주변 맛집 나만의 지도</title>
     <style>
         /* 기본 여백 제거 및 전체 화면 설정 */
         * {
@@ -15,289 +15,619 @@
             width: 100%;
             height: 100%;
             font-family: 'Malgun Gothic', dotum, sans-serif;
+            background-color: #fafafa;
         }
 
-        /* 메인 컨테이너: 왼쪽과 오른쪽을 나란히 배치 (Flexbox) */
+        /* 메인 컨테이너: 사이드바와 지도/로드뷰 영역 배치 */
         #container {
             display: flex;
             width: 100%;
             height: 100%;
+            position: relative;
         }
 
-        /* 왼쪽 사이드바 (검색창 + 결과 리스트) */
+        /* 왼쪽 사이드바 스타일 */
         #sidebar {
-            width: 350px;
+            width: 380px;
             height: 100%;
-            background-color: #f7f7f7;
-            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+            background-color: #ffffff;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.08);
             display: flex;
             flex-direction: column;
             z-index: 10;
         }
 
+        /* 세련된 카테고리 탭 디자인 */
+        .tab-menu {
+            display: flex;
+            background-color: #f1f3f5;
+            padding: 6px;
+            gap: 4px;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 14px 0;
+            border: none;
+            background: none;
+            font-size: 14px;
+            font-weight: bold;
+            color: #495057;
+            cursor: pointer;
+            text-align: center;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .tab-btn.active {
+            background-color: #ffffff;
+            color: #111111;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+        }
+
         /* 검색창 영역 스타일 */
         .search-box {
-            padding: 20px;
-            background-color: #fff;
-            border-bottom: 1px solid #eee;
+            padding: 24px 20px;
+            border-bottom: 1px solid #f1f3f5;
         }
         .search-box h2 {
             font-size: 1.2rem;
-            margin-bottom: 10px;
-            color: #333;
+            margin-bottom: 12px;
+            color: #212529;
+            font-weight: 800;
         }
         .search-form {
             display: flex;
-            gap: 5px;
+            gap: 6px;
         }
         .search-form input {
             flex: 1;
-            padding: 8px 12px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
+            padding: 12px 16px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
             font-size: 14px;
+            outline: none;
+            transition: border 0.2s;
+        }
+        .search-form input:focus {
+            border-color: #fee500;
         }
         .search-form button {
-            padding: 8px 15px;
-            background-color: #fee500; /* 카카오 노란색 */
+            padding: 12px 20px;
+            background-color: #fee500; /* 카카오 시그니처 옐로우 */
             border: none;
-            border-radius: 4px;
+            border-radius: 8px;
             cursor: pointer;
             font-weight: bold;
             color: #3c1e1e;
+            transition: background 0.2s;
         }
         .search-form button:hover {
-            background-color: #fada0a;
+            background-color: #ffd900;
         }
 
-        /* 검색 결과 리스트 영역 (결과가 많으면 스크롤 생성) */
+        /* 결과 리스트 영역 */
         #places-list {
             flex: 1;
             overflow-y: auto;
-            padding: 10px;
+            padding: 12px;
             list-style: none;
+            background-color: #f8f9fa;
         }
         #places-list li {
-            padding: 15px;
-            background-color: #fff;
-            border-radius: 4px;
+            padding: 16px;
+            background-color: #ffffff;
+            border-radius: 10px;
             margin-bottom: 10px;
-            border: 1px solid #e0e0e0;
+            border: 1px solid #e9ecef;
             cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
         }
         #places-list li:hover {
-            background-color: #f1f8ff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            background-color: #fdfdfd;
         }
         #places-list li h5 {
-            font-size: 15px;
-            color: #007bff;
-            margin-bottom: 5px;
+            font-size: 16px;
+            color: #1a73e8;
+            margin-bottom: 6px;
+            font-weight: bold;
         }
         #places-list li p {
             font-size: 13px;
-            color: #666;
-            margin-top: 4px;
+            color: #495057;
+            margin-top: 2px;
+            line-height: 1.4;
         }
 
-        /* 오른쪽 지도 영역 */
-        #map {
+        /* 페이지네이션 스타일 */
+        #pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            padding: 14px;
+            background: #ffffff;
+            border-top: 1px solid #f1f3f5;
+        }
+        #pagination a {
+            text-decoration: none;
+            color: #868e96;
+            font-size: 14px;
+            padding: 4px 10px;
+            border-radius: 4px;
+        }
+        #pagination a.on {
+            color: #ffffff;
+            background-color: #212529;
+            font-weight: bold;
+        }
+
+        /* 오른쪽 지도 영역 전체 및 레이아웃 분할 */
+        #map-wrapper {
             flex: 1;
             height: 100%;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        #map {
+            flex: 1;
+            width: 100%;
+        }
+
+        /* 로드뷰 영역 디자인 */
+        #roadview {
+            height: 40%;
+            width: 100%;
+            border-top: 4px solid #dee2e6;
+            display: none;
+            position: relative;
+        }
+        .rv-close-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 5;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        /* 커스텀 말풍선 디자인 (인포윈도우) */
+        .custom-overlay {
+            position: relative;
+            background: #ffffff;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            box-shadow: 0px 4px 10px rgba(0,0,0,0.15);
+            padding: 12px;
+            font-size: 13px;
+            min-width: 220px;
+            bottom: 85px;
+            left: 0;
+            transform: translateX(-50%);
+        }
+        .custom-overlay::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 8px 8px 0;
+            border-style: solid;
+            border-color: #ffffff transparent;
+            display: block;
+            width: 0;
+        }
+        .custom-overlay h4 {
+            margin-bottom: 6px;
+            font-size: 14px;
+            color: #111;
+        }
+        .custom-overlay p {
+            font-size: 11px;
+            color: #666;
+            line-height: 1.3;
+        }
+        .custom-overlay button {
+            width: 100%;
+            margin-top: 8px;
+            background-color: #212529;
+            color: #fff;
+            border: none;
+            padding: 6px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+        }
+        .custom-overlay button:hover {
+            background-color: #495057;
         }
     </style>
 </head>
 <body>
 
     <div id="container">
-        <!-- 왼쪽 사이드바 영역 -->
         <div id="sidebar">
+            <div class="tab-menu">
+                <button id="tab-stadium" class="tab-btn active" onclick="switchTab('stadium')">야구장 지도</button>
+                <button id="tab-restaurant" class="tab-btn" onclick="switchTab('restaurant')">야구장 주변 맛집 지도</button>
+            </div>
+
             <div class="search-box">
-                <h2>어디를 찾으시나요?</h2>
-                <!-- 폼이 전송될 때 기본 동작을 막고 searchPlaces 함수를 실행 -->
-                <form class="search-form" onsubmit="searchPlaces(); return false;">
-                    <input type="text" id="keyword" placeholder="장소를 입력하세요 (예: 맛집)" value="강남역 맛집">
+                <h2 id="search-title">전국 야구장 검색</h2>
+                <form class="search-form" onsubmit="handleSearch(); return false;">
+                    <input type="text" id="keyword" placeholder="야구장 이름을 입력하세요" value="">
                     <button type="submit">검색</button>
                 </form>
             </div>
-            <!-- 검색 결과 목록이 추가될 태그 -->
+
             <ul id="places-list"></ul>
+            
+            <div id="pagination"></div>
         </div>
 
-        <!-- 오른쪽 지도 표시 영역 -->
-        <div id="map"></div>
+        <div id="map-wrapper">
+            <div id="map"></div>
+            <div id="roadview">
+                <button class="rv-close-btn" onclick="closeRoadview()">로드뷰 닫기 X</button>
+            </div>
+        </div>
     </div>
 
-    <!-- 카카오맵 스크립트 로드 (autoload=false로 비동기 로딩 오류 방지) -->
     <script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=a5c5567b074d8ae5adaeb4b14071e322&libraries=services&autoload=false"></script>
     
     <script>
-        // 전역 변수 선언 (지도 객체, 검색 객체, 정보창, 마커 배열)
+        // 전역 변수 선언
         let map;
         let placeSearch;
-        let infoWindow;
-        let markers = [];
+        let roadviewClient;
+        let roadview;
+        let currentOverlay = null; 
+        let markers = []; 
+        let currentTab = 'stadium';
 
-        // 지도가 완전히 로드된 후에 코드 실행
+        // 🏟️ 1. 전국 프로야구장 10곳 기본 고정 데이터
+        const defaultStadiums = [
+            { name: "잠실야구장 (LG/두산)", lat: 37.5122555, lon: 127.0719211, address: "서울특별시 송파구 올림픽로 25" },
+            { name: "고척스카이돔 (키움)", lat: 37.4982265, lon: 126.8671128, address: "서울특별시 구로구 경인로 430" },
+            { name: "인천SSG랜더스필드 (SSG)", lat: 37.4371752, lon: 126.6933069, address: "인천광역시 미추홀구 매소홀로 618" },
+            { name: "수원KT위즈파크 (KT)", lat: 37.2997553, lon: 127.0096685, address: "경기도 수원시 장안구 경수대로 893" },
+            { name: "한화생명이글스파크 (한화)", lat: 36.3171358, lon: 127.4292151, address: "대전광역시 중구 대종로 373" },
+            { name: "대구삼성라이온즈파크 (삼성)", lat: 35.8411714, lon: 128.6815343, address: "대구광역시 수성구 야구전설로 1" },
+            { name: "광주기아챔피언스필드 (KIA)", lat: 35.1681729, lon: 126.8891048, address: "광주광역시 북구 서림로 10" },
+            { name: "부산사직야구장 (롯데)", lat: 35.1940316, lon: 129.0615404, address: "부산광역시 동래구 사직로 45" },
+            { name: "창원NC파크 (NC)", lat: 35.2229233, lon: 128.5813354, address: "경상남도 창원시 마산회원구 삼호로 63" },
+            { name: "울산문수야구장 (롯데 제2구장)", lat: 35.5354964, lon: 129.2600216, address: "울산광역시 남구 문수로 44" }
+        ];
+
+        // 🍔 2. 야구장별 주변 대형 맛집 고정 데이터 (구장당 3~4개씩 대폭 확장!)
+        const defaultRestaurants = [
+            // 잠실 구장 근처
+            { name: "파오파오 만두 [잠실]", lat: 37.509748, lon: 127.078241, address: "서울 송파구 석촌호수로12길 22" },
+            { name: "깻잎닭강정 새마을시장점 [잠실]", lat: 37.510311, lon: 127.079145, address: "서울 송파구 석촌호수로12길 28" },
+            { name: "해주냉면 본점 [잠실]", lat: 37.511542, lon: 127.082141, address: "서울 송파구 백제고분로7길 8-16" },
+            
+            // 고척돔 근처
+            { name: "타코비 고척돔점 [고척]", lat: 37.498412, lon: 126.865412, address: "서울 구로구 경인로 430 고척돔상가" },
+            { name: "개봉동 대양참참치 [고척]", lat: 37.495112, lon: 126.863115, address: "서울 구로구 고척로 116" },
+            { name: "현대조선족순대국 [고척]", lat: 37.496245, lon: 126.866120, address: "서울 구로구 중앙로6길 17" },
+
+            // 인천 문학 구장 근처
+            { name: "연중반점 고기튀김 [인천]", lat: 37.441235, lon: 126.691456, address: "인천 미추홀구 매소홀로 418" },
+            { name: "신기시장 공화춘닭강정 [인천]", lat: 37.444512, lon: 126.683415, address: "인천 미추홀구 신기길29번길 16" },
+            { name: "학익동 얼큰이칼국수 [인천]", lat: 37.439124, lon: 126.678452, address: "인천 미추홀구 소성로 160" },
+
+            // 수원 구장 근처
+            { name: "보영만두 북문본점 [수원]", lat: 37.288241, lon: 127.013456, address: "경기 수원시 장안구 팔달로 271" },
+            { name: "진미통강정 수원KT위즈파크점 [수원]", lat: 37.299841, lon: 127.008456, address: "경기 수원시 장안구 경수대로 893" },
+            { name: "유치회관 해장국 [수원]", lat: 37.265412, lon: 127.032145, address: "경기 수원시 팔달구 효원로292번길 67" },
+
+            // 대전 구장 근처
+            { name: "농민순대 국밥 [대전]", lat: 36.315482, lon: 127.432541, address: "대전 중구 충무로 138" },
+            { name: "성심당 은행동본점 [대전]", lat: 36.327615, lon: 127.427214, address: "대전 중구 종합로 145" },
+            { name: "광천식당 두부두루치기 [대전]", lat: 36.329124, lon: 127.424125, address: "대전 중구 대종로505번길 29" },
+
+            // 대구 구장 근처
+            { name: "동인동 대구찜갈비 [대구]", lat: 35.875241, lon: 128.604562, address: "대구 중구 동인동1가 찜갈비골목" },
+            { name: "중앙떡볶이 쌀떡 [대구]", lat: 35.868412, lon: 128.598412, address: "대구 중구 동성로2길 81" },
+            { name: "연호역 고산옥막국수 [대구]", lat: 35.843125, lon: 128.679124, address: "대구 수성구 달구벌대로 568길" },
+
+            // 광주 구장 근처
+            { name: "영미오리탕 본점 [광주]", lat: 35.161245, lon: 126.902451, address: "광주 북구 경양로 126" },
+            { name: "양동시장 양동통닭 [광주]", lat: 35.155412, lon: 126.904124, address: "광주 서구 천변좌로 262" },
+            { name: "광주 상추튀김 현완단겸 [광주]", lat: 35.158412, lon: 126.852145, address: "광주 치평동 1211" },
+
+            // 부산 사직 구장 근처
+            { name: "소문난주문진막국수 [부산]", lat: 35.196345, lon: 129.062145, address: "부산 동래구 사직로58번길 8" },
+            { name: "사직동 옥당분식 떡꼬치 [부산]", lat: 35.195112, lon: 129.060124, address: "부산 동래구 사직북로28번길 11" },
+            { name: "안양해물탕 사직점 [부산]", lat: 35.192145, lon: 129.064125, address: "부산 동래구 여고로 13" },
+
+            // 창원 구장 근처
+            { name: "코코아부지 돈까스 [창원]", lat: 35.221452, lon: 128.583641, address: "경남 창원시 마산회원구 삼호로 37" },
+            { name: "마산 62년전통 오동동아구찜 [창원]", lat: 35.204512, lon: 128.578415, address: "경남 창원시 마산합포구 아구찜길 15" },
+            { name: "고려당 빵집 [창원]", lat: 35.205412, lon: 128.574125, address: "경남 창원시 마산합포구 동서동로 14" },
+
+            // 울산 구장 근처
+            { name: "언양기와집불고기 [울산]", lat: 35.562145, lon: 129.124512, address: "울산 울주군 언양읍 헌양길 86" },
+            { name: "무거동 진미만두 [울산]", lat: 35.542142, lon: 129.256124, address: "울산 남구 대학로64번길 5" },
+            { name: "울산대 덤덤덤쪽갈비 [울산]", lat: 35.544125, lon: 129.259124, address: "울산 남구 대학로94번길 21" }
+        ];
+
+        // 카카오맵 비동기 엔진 로드 후 실행
         kakao.maps.load(function() {
             const mapContainer = document.getElementById('map');
             const mapOption = {
-                center: new kakao.maps.LatLng(37.566826, 126.9786567), // 기본 위치 (서울시청)
-                level: 5 // 지도 확대 레벨 요구사항 반영
+                center: new kakao.maps.LatLng(36.5, 127.8), // 대한민국 중심 시점
+                level: 11 // 전국이 한눈에 보이는 레벨
             };
 
-            // 지도 생성
+            // 지도 인스턴스 생성
             map = new kakao.maps.Map(mapContainer, mapOption);
             
-            // 카카오맵 서비스 객체들 초기화
+            // 서비스 객체 초기화
             placeSearch = new kakao.maps.services.Places();
-            infoWindow = new kakao.maps.InfoWindow({ zIndex: 1 });
+            roadviewClient = new kakao.maps.services.RoadviewClient();
+            roadview = new kakao.maps.Roadview(document.getElementById('roadview'));
 
-            // HTML5 Geolocation을 사용해 현재 위치 가져오기
+            // 내 현재 위치 마킹 기능
             if (navigator.geolocation) {
                 navigator.geolocation.getCurrentPosition(function(position) {
-                    const lat = position.coords.latitude;  // 위도
-                    const lon = position.coords.longitude; // 경도
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
                     const currentPos = new kakao.maps.LatLng(lat, lon);
-                    
-                    // 지도의 중심을 현재 위치로 이동
-                    map.setCenter(currentPos);
-                    
-                    // 현재 위치를 나타내는 특별 마커 표시
-                    displayCurrentMarker(currentPos);
-                }, function(error) {
-                    console.log("위치 권한 획득 실패:", error);
+                    displayMyLocation(currentPos);
                 });
             }
+
+            // 첫 구동 시 자동으로 야구장 마커 10개 즉시 로드!
+            showStaticData(defaultStadiums, 'stadium', '🏟️');
         });
 
-        // 현재 위치 마커를 지도에 띄우는 함수
-        function displayCurrentMarker(position) {
-            const marker = new kakao.maps.Marker({
+        // 내 현재 위치 블루 마커 표시
+        function displayMyLocation(position) {
+            const markerImage = new kakao.maps.MarkerImage(
+                'https://t1.daumcdn.net/localimg/localimages/07/2018/pc/img/marker_my.png',
+                new kakao.maps.Size(24, 24)
+            );
+            new kakao.maps.Marker({
                 map: map,
-                position: position
+                position: position,
+                image: markerImage
             });
-            
-            const content = '<div style="padding:5px; font-size:12px; text-align:center; width:150px;">내 현재 위치</div>';
-            const currentInfoWindow = new kakao.maps.InfoWindow({
-                content: content
-            });
-            
-            currentInfoWindow.open(map, marker);
         }
 
-        // 키워드 검색 요청 함수
-        function searchPlaces() {
-            const keywordInput = document.getElementById('keyword').value;
-
-            // 공백만 입력되었는지 체크
-            if (!keywordInput.replace(/^\s+|\s+$/g, '')) {
-                alert('검색어를 입력해주세요!');
-                return false;
-            }
-
-            // 카카오 키워드 검색 서비스 호출
-            placeSearch.keywordSearch(keywordInput, placesSearchCallback);
-        }
-
-        // 장소 검색 완료 시 실행되는 콜백 함수
-        function placesSearchCallback(data, status, pagination) {
-            if (status === kakao.maps.services.Status.OK) {
-                // 검색 결과가 정상적일 때 리스트와 마커 표시
-                displaySearchResult(data);
-            } else if (status === kakao.maps.services.Status.ZERO_RESULT) {
-                alert('검색 결과가 없습니다.');
-            } else if (status === kakao.maps.services.Status.ERROR) {
-                alert('검색 중 오류가 발생했습니다.');
-            }
-        }
-
-        // 화면에 검색 결과를 마커와 리스트로 표출하는 함수
-        function displaySearchResult(places) {
+        // 고정 데이터셋을 맵과 왼쪽 리스트에 뿌려주는 핵심 함수
+        function showStaticData(dataArray, type, emoji) {
+            clearMapData();
             const listContainer = document.getElementById('places-list');
             const bounds = new kakao.maps.LatLngBounds();
-            
-            // 기존 마커와 리스트 아이템 삭제
-            clearMarkers();
-            listContainer.innerHTML = '';
 
-            for (let i = 0; i < places.length; i++) {
-                const placePosition = new kakao.maps.LatLng(places[i].y, places[i].x);
-                const marker = createMarker(placePosition);
-                const listItem = createListItem(places[i]);
-
-                // 지도 검색 영역 확장을 위해 좌표 저장
-                bounds.extend(placePosition);
-
-                // 마커와 검색 결과 항목에 마우스 이벤트를 연결 (클로저 사용)
-                (function(targetMarker, title) {
-                    // 마커에 마우스 올렸을 때
-                    kakao.maps.event.addListener(targetMarker, 'mouseover', function() {
-                        showInfoWindow(targetMarker, title);
-                    });
-                    // 마커에서 마우스 내렸을 때
-                    kakao.maps.event.addListener(targetMarker, 'mouseout', function() {
-                        infoWindow.close();
-                    });
-                    // 리스트 아이템에 마우스 올렸을 때
-                    listItem.onmouseover = function() {
-                        showInfoWindow(targetMarker, title);
-                    };
-                    // 리스트 아이템에서 마우스 내렸을 때
-                    listItem.onmouseout = function() {
-                        infoWindow.close();
-                    };
-                })(marker, places[i].place_name);
-
-                listContainer.appendChild(listItem);
+            // 탭 종류별 마커 이미지 세팅
+            let markerImageUrl = 'https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/marker_red.png'; // 야구장
+            if (type === 'restaurant') {
+                markerImageUrl = 'https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/markerStar.png'; // 맛집은 별 마커!
             }
 
-            // 검색된 장소들이 모두 보이도록 지도 중심과 레벨 자동 조정
+            const markerImage = new kakao.maps.MarkerImage(markerImageUrl, new kakao.maps.Size(24, 35));
+
+            for (let i = 0; i < dataArray.length; i++) {
+                const item = dataArray[i];
+                const position = new kakao.maps.LatLng(item.lat, item.lon);
+
+                const marker = new kakao.maps.Marker({
+                    position: position,
+                    map: map,
+                    image: markerImage
+                });
+                markers.push(marker);
+                bounds.extend(position);
+
+                // 리스트 카드 UI 추가
+                const li = document.createElement('li');
+                li.innerHTML = `<h5>${item.name}</h5><p>📍 ${item.address}</p>`;
+                listContainer.appendChild(li);
+
+                // 커스텀 상세 말풍선 내용 구성
+                const overlayContent = document.createElement('div');
+                overlayContent.className = 'custom-overlay';
+                overlayContent.innerHTML = `
+                    <h4>${emoji} ${item.name}</h4>
+                    <p>${item.address}</p>
+                    <button onclick="openRoadview(${item.lat}, ${item.lon})">🧭 로드뷰 연동 보기</button>
+                `;
+
+                const customOverlay = new kakao.maps.CustomOverlay({
+                    position: position,
+                    content: overlayContent,
+                    clickable: true
+                });
+
+                // 마커 및 리스트 클릭 시 오버레이 상세창 토글 기능
+                const toggleOverlay = () => {
+                    if (currentOverlay) currentOverlay.setMap(null);
+                    customOverlay.setMap(map);
+                    currentOverlay = customOverlay;
+                    map.setLevel(5); // 보기 편하게 해당 위치로 줌인
+                    map.panTo(position);
+                };
+
+                kakao.maps.event.addListener(marker, 'click', toggleOverlay);
+                li.onclick = toggleOverlay;
+            }
+            
+            // 모든 마커가 화면에 다 들어오도록 지도 비율 자동 맞춤
             map.setBounds(bounds);
         }
 
-        // 리스트용 HTML 엘리먼트를 생성하는 함수
-        function createListItem(place) {
-            const li = document.createElement('li');
-            let contentStr = `<h5>${place.place_name}</h5>`;
-
-            if (place.road_address_name) {
-                contentStr += `<p>${place.road_address_name}</p>`;
-            } else {
-                contentStr += `<p>${place.address_name}</p>`;
-            }
-                 
-            if (place.phone) {
-                contentStr += `<p style="color:#28a745;">${place.phone}</p>`;
-            }
+        // 카테고리 탭 전환 유틸리티
+        function switchTab(tabName) {
+            currentTab = tabName;
             
-            li.innerHTML = contentStr;
-            return li;
+            document.getElementById('tab-stadium').classList.remove('active');
+            document.getElementById('tab-restaurant').classList.remove('active');
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+
+            const titleEl = document.getElementById('search-title');
+            const inputEl = document.getElementById('keyword');
+            
+            clearMapData();
+
+            if (tabName === 'stadium') {
+                titleEl.innerText = "전국 야구장 검색";
+                inputEl.placeholder = "야구장 이름을 입력하세요 (예: 사직야구장)";
+                inputEl.value = "";
+                // 탭 즉시 전국 구장 10곳 노출
+                showStaticData(defaultStadiums, 'stadium', '🏟️');
+            } else if (tabName === 'restaurant') {
+                titleEl.innerText = "야구장 주변 맛집 지도";
+                inputEl.placeholder = "추가로 검색할 맛집 키워드를 입력하세요";
+                inputEl.value = "";
+                // 탭 즉시 30개가 넘는 전국 베스트 야구장 맛집 동시 노출!
+                showStaticData(defaultRestaurants, 'restaurant', '🍔');
+            }
         }
 
-        // 마커를 생성하고 지도에 배치하는 함수
-        function createMarker(position) {
-            const marker = new kakao.maps.Marker({
-                position: position,
-                map: map
+        // 상단 검색 폼 제출 핸들러
+        function handleSearch() {
+            const keywordInput = document.getElementById('keyword').value;
+
+            if (!keywordInput.trim()) {
+                alert('검색어를 입력해 주세요!');
+                return false;
+            }
+
+            clearMapData();
+            // 카카오 키워드 API 실시간 매핑 연동
+            placeSearch.keywordSearch(keywordInput, searchCallback);
+        }
+
+        // 장소 검색 데이터 수신 콜백 함수
+        function searchCallback(data, status, pagination) {
+            if (status === kakao.maps.services.Status.OK) {
+                const emoji = (currentTab === 'stadium') ? '🏟️' : '🍔';
+                displaySearchResult(data, emoji);
+                displayPagination(pagination); // 검색용 페이지 나누기 노출
+            } else if (status === kakao.maps.services.Status.ZERO_RESULT) {
+                alert('검색 결과가 존재하지 않습니다.');
+            } else {
+                alert('데이터 조회 중 오류가 발생했습니다.');
+            }
+        }
+
+        // 검색용 마커 및 리스트 출력 처리 함수
+        function displaySearchResult(places, emoji) {
+            const listContainer = document.getElementById('places-list');
+            const bounds = new kakao.maps.LatLngBounds();
+
+            for (let i = 0; i < places.length; i++) {
+                const placePosition = new kakao.maps.LatLng(places[i].y, places[i].x);
+                
+                let markerImageUrl = 'https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/markerStar.png';
+                if (currentTab === 'stadium') {
+                    markerImageUrl = 'https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/marker_red.png';
+                }
+
+                const markerImage = new kakao.maps.MarkerImage(markerImageUrl, new kakao.maps.Size(24, 35));
+                const marker = new kakao.maps.Marker({
+                    position: placePosition,
+                    map: map,
+                    image: markerImage
+                });
+
+                markers.push(marker);
+                bounds.extend(placePosition);
+
+                const li = document.createElement('li');
+                li.innerHTML = `<h5>${places[i].place_name}</h5><p>📍 ${places[i].road_address_name || places[i].address_name}</p>`;
+                if (places[i].phone) li.innerHTML += `<p style="color:#28a745; font-size:12px;">📞 ${places[i].phone}</p>`;
+                listContainer.appendChild(li);
+
+                const overlayContent = document.createElement('div');
+                overlayContent.className = 'custom-overlay';
+                overlayContent.innerHTML = `
+                    <h4>${emoji} ${places[i].place_name}</h4>
+                    <p>${places[i].road_address_name || places[i].address_name}</p>
+                    <button onclick="openRoadview(${places[i].y}, ${places[i].x})">🧭 로드뷰 연동 보기</button>
+                `;
+
+                const customOverlay = new kakao.maps.CustomOverlay({
+                    position: placePosition,
+                    content: overlayContent,
+                    clickable: true
+                });
+
+                const toggleOverlay = () => {
+                    if (currentOverlay) currentOverlay.setMap(null);
+                    customOverlay.setMap(map);
+                    currentOverlay = customOverlay;
+                    map.panTo(placePosition);
+                };
+
+                kakao.maps.event.addListener(marker, 'click', toggleOverlay);
+                li.onclick = toggleOverlay;
+            }
+            map.setBounds(bounds);
+        }
+
+        // 페이지네이션 빌더
+        function displayPagination(pagination) {
+            const paginationEl = document.getElementById('pagination');
+            paginationEl.innerHTML = '';
+
+            for (let i = 1; i <= pagination.last; i++) {
+                const pageLink = document.createElement('a');
+                pageLink.href = "#";
+                pageLink.innerText = i;
+
+                if (i === pagination.current) {
+                    pageLink.className = 'on';
+                } else {
+                    pageLink.onclick = (function(page) {
+                        return function() {
+                            pagination.gotoPage(page);
+                        }
+                    })(i);
+                }
+                paginationEl.appendChild(pageLink);
+            }
+        }
+
+        // 로드뷰 제어 시스템
+        function openRoadview(lat, lon) {
+            const viewPosition = new kakao.maps.LatLng(lat, lon);
+            roadviewClient.getNearestPanoId(viewPosition, 50, function(panoId) {
+                if (panoId === null) {
+                    alert('해당 지점은 로드뷰를 지원하지 않는 구간입니다.');
+                } else {
+                    document.getElementById('roadview').style.display = 'block';
+                    roadview.setPanoId(panoId, viewPosition);
+                    setTimeout(() => map.relayout(), 100);
+                }
             });
-
-            markers.push(marker); // 마커 배열에 저장
-            return marker;
         }
 
-        // 지도 위 모든 마커를 지우는 함수
-        function clearMarkers() {
+        function closeRoadview() {
+            document.getElementById('roadview').style.display = 'none';
+            setTimeout(() => map.relayout(), 100);
+        }
+
+        // 메모리 초기화 클리너
+        function clearMapData() {
             for (let i = 0; i < markers.length; i++) {
                 markers[i].setMap(null);
-            }   
+            }
             markers = [];
-        }
-
-        // 마커 위에 정보창(말풍선)을 띄우는 함수
-        function showInfoWindow(marker, title) {
-            const content = `<div style="padding:5px; font-size:12px; text-align:center; word-break:keep-all;">${title}</div>`;
-            infoWindow.setContent(content);
-            infoWindow.open(map, marker);
+            if (currentOverlay) {
+                currentOverlay.setMap(null);
+                currentOverlay = null;
+            }
+            document.getElementById('places-list').innerHTML = '';
+            document.getElementById('pagination').innerHTML = '';
         }
     </script>
 </body>
